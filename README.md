@@ -337,3 +337,6 @@ Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked f
 ## Lab
 
 VMware NAT network 192.168.145.0/24: Wazuh 4.14 server (.128) and an Ubuntu 24.04 tools VM (.20) running the sensors. The same tools VM runs Project 3's n8n pipeline. Nothing is exposed to the internet.
+
+---
+**Author:** Fathia Ben Ali · [LinkedIn](https://www.linkedin.com/in/fathia-ben-ali) · [All projects](https://github.com/benalifathia08-source)
