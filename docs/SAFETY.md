@@ -13,7 +13,7 @@ These captures record real infections. The traffic inside them points to real cr
 
 `/srv/cases` is a separate 10 GB disk mounted `noexec,nosuid,nodev`, so nothing in it can be run (tested 2026-10-21). Suricata, Zeek and tshark read the captures as the unprivileged user `nsm` inside a sandbox with no network at all. Details and test results are in `PIPELINE.md`.
 
-## 2. What we do with a capture
+## 2. What I do with a capture
 
 - **Analyse offline only.** `suricata -r`, `zeek -r`, `tshark -r`, Wireshark "Open". Never `tcpreplay` or any tool that sends the packets onto a network.
 - **Never extract files as runnable files.** No Wireshark "Export Objects", no Zeek file extraction to disk, no `binwalk`/`foremost` carving. When a file hash is needed, take it from Zeek's `files.log` (which hashes in memory) or from the report on the case page.

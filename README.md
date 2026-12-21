@@ -198,7 +198,7 @@ These are the decisions that shape the project, each with its reason and, where 
 | | |
 |---|---|
 | **Decision** | Download and unzip inside the Linux VM. Never use "Export Objects" or file carving. Compute hashes in memory, or take them from Zeek. Look up hashes, never upload files. |
-| **Why** | A Windows program can't run on the Linux VM, and nothing we don't need exists on disk. In case 3, the official answer exports the program with Wireshark; we got the **identical SHA-256** without it ever being written anywhere. |
+| **Why** | A Windows program can't run on the Linux VM, and nothing unnecessary exists on disk. In case 3, the official answer exports the program with Wireshark; I got the **identical SHA-256** without it ever being written anywhere. |
 
 ### 6. Vendor packages, pinned, from scoped sources
 | | |
@@ -211,19 +211,19 @@ These are the decisions that shape the project, each with its reason and, where 
 | | |
 |---|---|
 | **Decision** | `ntd.zeek` is the default site policy with three changes: `detect-MHR` removed, MAC and Community ID logging added, and SHA-256 added for every file. |
-| **Why** | `detect-MHR` sends **every file hash** to an outside DNS service (Team Cymru). Our rule is that nothing leaves the lab unless we decide it. Zeek 8.0's default hashing stops at SHA-1, but reports and threat intelligence use SHA-256: case 3 exposed this when `files.log` had no SHA-256 for the program. |
+| **Why** | `detect-MHR` sends **every file hash** to an outside DNS service (Team Cymru). My rule is that nothing leaves the lab unless I decide it. Zeek 8.0's default hashing stops at SHA-1, but reports and threat intelligence use SHA-256: case 3 exposed this when `files.log` had no SHA-256 for the program. |
 
 ### 8. Seven checksum rules turned off, with the reason written down
 | | |
 |---|---|
 | **Decision** | Disable ET's checksum decoder rules (2200073–79) through `suricata-disable.conf`. |
-| **Why** | On our own clean capture, **6,920 of 6,940 alerts** were checksum errors. A capture taken on the sending machine sees packets before the network card fills in their checksums ("checksum offloading"). These alerts carry no security meaning offline. Every disabled rule is a blind spot, so the list is short and each entry says why. |
+| **Why** | On my own clean capture, **6,920 of 6,940 alerts** were checksum errors. A capture taken on the sending machine sees packets before the network card fills in their checksums ("checksum offloading"). These alerts carry no security meaning offline. Every disabled rule is a blind spot, so the list is short and each entry says why. |
 
 ### 9. A publish step for the Wazuh agent
 | | |
 |---|---|
 | **Decision** | `publish_logs.py`: create the watched files empty, wait for the agent's "New file that matches" message, then write the lines at ≤ 300 per second. Every run goes to a new time-stamped folder. |
-| **Why** | Three agent behaviours were found by testing, not by reading docs: <br/>• it reads a newly found file **from the end**: our first complete logs reached Wazuh with **0 events**; <br/>• its queue drops lines past 1,024; <br/>• it remembers every path it has seen, even deleted ones, and ignores a reused folder. <br/>The fix works around all three without touching agent internals, and `check_ingest.sh` proves the result. |
+| **Why** | Three agent behaviours were found by testing, not by reading docs: <br/>• it reads a newly found file **from the end**: my first complete logs reached Wazuh with **0 events**; <br/>• its queue drops lines past 1,024; <br/>• it remembers every path it has seen, even deleted ones, and ignores a reused folder. <br/>The fix works around all three without touching agent internals, and `check_ingest.sh` proves the result. |
 
 ### 10. Behaviour over indicators, thresholds from data
 | | |
@@ -246,7 +246,7 @@ These are the decisions that shape the project, each with its reason and, where 
 ### 13. Reputation lookups: names, addresses and hashes only
 | | |
 |---|---|
-| **Decision** | Reuse the lookup code of Project 2, the AI Phishing Triage Assistant (VirusTotal, AbuseIPDB, RDAP domain age) with its existing keys, which stay in that project's `.env`. Never submit URLs or files. Never use services that *visit* an address (urlscan.io). |
+| **Decision** | Reuse the lookup code of my [AI Phishing Triage Assistant](https://github.com/benalifathia08-source/AI-Phishing-Triage-Assistant) (VirusTotal, AbuseIPDB, RDAP domain age) with its existing keys, which stay in that project's `.env`. Never submit URLs or files. Never use services that *visit* an address (urlscan.io). |
 | **Why** | Looking something up must not touch the attacker's server or leak the victim's data. RDAP's registration date turned out to be the strongest outside signal in all three cases. |
 
 ### 14. Defang everything; credit, don't copy
@@ -274,9 +274,9 @@ The full rules are in [docs/SAFETY.md](docs/SAFETY.md). In short:
 - **Four captures are not proof of a low false-positive rate.** 0 false alarms here means the rules separate these attacks from this clean traffic. In a real network some rules would need allowlists: upload services for 100801, polling apps for 100821, VPN clients on 443 for 1004201, developers' curl for 100840/100841, and browsers with "secure DNS" for 100842. Each rule's comment names its likely false alarms.
 - **The clean baseline is Linux traffic.** It is 90 seconds of ordinary activity on the tools VM, not a Windows office network. The other two cases act as a second, Windows-based check, but a longer Windows baseline would be better.
 - **Encrypted content stays encrypted.** The ClickFix steps (cases 2 and 3) and what was stolen (cases 1 and 2) are inferred from timing and sizes, and marked *suspected* where the traffic can't prove them.
-- **Replay timing.** Wazuh counts frequency rules by arrival time. Live, that equals traffic time; in our replay the lines arrive faster. The thresholds were checked to fire in both conditions, but replay alone cannot prove the 5-minute windows under live conditions.
-- **ET Open, not ET Pro.** The family signature named in case 3's scenario ("CNCmachineRMS") is not in the free ruleset. Our behaviour rule caught the channel anyway.
-- **No live sensor (planned M7, not built).** The lab network has no real users, so a live sensor would only see test traffic, and Project 3 already covers alert-to-response automation. The rules are sensor-agnostic and would work on live Suricata/Zeek output unchanged.
+- **Replay timing.** Wazuh counts frequency rules by arrival time. Live, that equals traffic time; in this replay the lines arrive faster. The thresholds were checked to fire in both conditions, but replay alone cannot prove the 5-minute windows under live conditions.
+- **ET Open, not ET Pro.** The family signature named in case 3's scenario ("CNCmachineRMS") is not in the free ruleset. My behaviour rule caught the channel anyway.
+- **No live sensor.** The lab network has no real users, so a live sensor would only see test traffic, and my [SOC Automation Pipeline](https://github.com/benalifathia08-source/SOC-Automation-Pipeline) already covers alert-to-response automation. The rules are sensor-agnostic and would work on live Suricata/Zeek output unchanged.
 - **Screenshots:** the case 1 walkthrough ([REPRODUCE.md](investigations/case-1/REPRODUCE.md)) shows how to reproduce every finding in Wireshark.
 
 ## Lessons learned
@@ -312,7 +312,7 @@ bash scripts/check_ingest.sh case-1-<UTC time of the run>
 python -I scripts/test_detections.py
 ```
 
-Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked file for live (non-defanged) indicators, links to non-allowlisted sites, secrets and e-mail addresses (0 findings on 2026-10-22). `make_baseline.sh` records the clean comparison capture. `ntshark.sh` runs tshark in the sandbox. `lookup_iocs.py` checks reputation by name, address or hash only (it needs Project 2's lookup code and keys).
+Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked file for live (non-defanged) indicators, links to non-allowlisted sites, secrets and e-mail addresses (0 findings on 2026-10-22). `make_baseline.sh` records the clean comparison capture. `ntshark.sh` runs tshark in the sandbox. `lookup_iocs.py` checks reputation by name, address or hash only (it needs the phishing assistant's lookup code and keys).
 
 ## Repository layout
 
@@ -328,15 +328,16 @@ Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked f
 
 ## Credits and licences
 
-- **Captures and exercises:** Brad Duncan, [malware-traffic-analysis.net](https://www.malware-traffic-analysis.net/). Not redistributed here; each report links to its case page. The reports are our own analysis and do not reproduce the site's text or answer keys.
+- **Captures and exercises:** Brad Duncan, [malware-traffic-analysis.net](https://www.malware-traffic-analysis.net/). Not redistributed here; each report links to its case page. The reports are my own analysis and do not reproduce the site's text or answer keys.
 - [Suricata](https://suricata.io) (GPLv2) by OISF; [Emerging Threats Open](https://rules.emergingthreats.net/) ruleset by Proofpoint, fetched with `suricata-update` and not redistributed.
 - [Zeek](https://zeek.org) (BSD licence); [Wireshark / tshark](https://www.wireshark.org) (GPLv2).
 - [Wazuh](https://wazuh.com) (GPLv2): SIEM, the stock Suricata rules (86600/86601).
 - Lookups: [VirusTotal](https://www.virustotal.com) (free public API, non-commercial use), [AbuseIPDB](https://www.abuseipdb.com), RDAP through [rdap.org](https://rdap.org).
+- **This project:** my rules, scripts and reports are under the [MIT License](LICENSE).
 
 ## Lab
 
-VMware NAT network 192.168.145.0/24: Wazuh 4.14 server (.128) and an Ubuntu 24.04 tools VM (.20) running the sensors. The same tools VM runs Project 3's n8n pipeline. Nothing is exposed to the internet.
+VMware NAT network 192.168.145.0/24: Wazuh 4.14 server (.128) and an Ubuntu 24.04 tools VM (.20) running the sensors. The same tools VM runs the n8n pipeline of my SOC Automation Pipeline. Nothing is exposed to the internet.
 
 ---
 **Author:** Fathia Ben Ali · [LinkedIn](https://www.linkedin.com/in/fathia-ben-ali) · [All projects](https://github.com/benalifathia08-source)

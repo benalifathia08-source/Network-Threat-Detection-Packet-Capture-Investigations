@@ -129,11 +129,11 @@ Answer key opened on 2026-10-22, after sections 1–8 were final. They were not 
 |---|---|---|
 | Victim IP address | ✅ 10.1.21.58 | The key's answer line has a typo (10.1.**28**.58); its own screenshots and hints show 10.1.21.58 |
 | MAC address | ✅ 00:21:5d:c8:0e:f2 | |
-| Host name | ✅ DESKTOP-ES9F3ML | The key uses NetBIOS; we used DHCP option 12 and NetBIOS. Same answer |
+| Host name | ✅ DESKTOP-ES9F3ML | The key uses NetBIOS; I used DHCP option 12 and NetBIOS. Same answer |
 | User account | ✅ gwyatt | Kerberos `CNameString`, same method |
-| Full name | ✅ Gabriel Wyatt | Same source (SAMR `QueryUserInfo`). The key finds it with a case-sensitive text search for "Wyatt"; we filtered on the SAMR operation (`samr.opnum == 36`), which also works when the account name doesn't contain the surname |
+| Full name | ✅ Gabriel Wyatt | Same source (SAMR `QueryUserInfo`). The key finds it with a case-sensitive text search for "Wyatt"; I filtered on the SAMR operation (`samr.opnum == 36`), which also works when the account name doesn't contain the surname |
 | Trigger domain | ✅ whitepepper[.]su | |
-| Follow-up: two suspicious `.cc` domains | ✅ holiday-forever[.]cc, communicationfirewall-security[.]cc | The key links them to known follow-up malware patterns; we called them a possible second stage. Same conclusion, now with a source |
+| Follow-up: two suspicious `.cc` domains | ✅ holiday-forever[.]cc, communicationfirewall-security[.]cc | The key links them to known follow-up malware patterns; I called them a possible second stage. Same conclusion, now with a source |
 
 **Score: 7 of 7, nothing missed.**
 
@@ -143,4 +143,4 @@ Answer key opened on 2026-10-22, after sections 1–8 were final. They were not 
 
 ## 10. Credits
 
-Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is our own analysis; it does not reproduce the site's text or answers.
+Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is my own analysis; it does not reproduce the site's text or answers.

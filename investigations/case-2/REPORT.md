@@ -139,7 +139,7 @@ Answer key opened on 2026-10-22, after sections 1–8 were final. They were not 
 |---|---|---|
 | Victim IP address | ✅ 10.9.11.135 | |
 | MAC address | ✅ 08:d4:0c:7a:29:1e | |
-| Host name | ✅ DESKTOP-6T17ZFM | The key's shortcut is `browser.response_computer_name` (Windows browser announcements); we used the Kerberos host ticket. Same answer |
+| Host name | ✅ DESKTOP-6T17ZFM | The key's shortcut is `browser.response_computer_name` (Windows browser announcements); I used the Kerberos host ticket. Same answer |
 | User account | ✅ gmcdowell | |
 | Full name | ✅ Gabriel McDowell | Same source (SAMR); the key's filter `samr.samr_UserInfo21.full_name` is a faster shortcut |
 
@@ -151,4 +151,4 @@ Answer key opened on 2026-10-22, after sections 1–8 were final. They were not 
 
 ## 10. Credits
 
-Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is our own analysis; it does not reproduce the site's text or answers.
+Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is my own analysis; it does not reproduce the site's text or answers.

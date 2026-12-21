@@ -7,7 +7,7 @@ Rules written from the three investigations. Every rule has a test, and a rule w
 | Path | Contents |
 |---|---|
 | `suricata/local.rules` | Custom Suricata rules, SIDs **1004001–1004999** |
-| `wazuh/nsm_rules.xml` | Custom Wazuh rules on Zeek and Suricata JSON, IDs **100800–100899** (created in M1) |
+| `wazuh/nsm_rules.xml` | Custom Wazuh rules on Zeek and Suricata JSON, IDs **100800–100899** |
 | `tests/wazuh_pipeline_fixtures.jsonl` + `tests/wazuh_pipeline_expected.txt` | Sample events for the pipeline rules (100860–100880) and the case 1 rules (100801, 100802), including look-alikes that must NOT match, and the rule each must match. Run on the Wazuh server: `sudo python3 ~/ntd/logtest.py ~/ntd/wazuh_pipeline_fixtures.jsonl --expect ~/ntd/wazuh_pipeline_expected.txt` (18/18 on 2026-10-21) |
 | `tests/expected.json` | For each case rule: where it must fire (exact or minimum count) and that it stays silent on every other capture. Run from the laptop: `python -I scripts/test_detections.py` (prints the Markdown table used in the reports and README) |
 
@@ -20,12 +20,12 @@ ID blocks: 1004001–1004099 and 100800–100819 for case 1, 1004100–1004199 a
 - Prefer behaviour (URL pattern, user agent, TLS details, interval) over a single IP or domain. A rule on a single indicator is allowed only with a comment that says so and why.
 - A header comment above each rule explains: what it detects, why, and what could cause a false alarm.
 
-## Tests (built in M3, extended in M6)
+## Tests
 
 For each rule:
 
 1. **True positive:** run Suricata (or replay the Zeek JSON through `wazuh-logtest`) on the case capture. The rule must fire at least the expected number of times.
-2. **False positive:** run the same on the clean baseline capture made on the tools VM in M2. The rule must not fire.
+2. **False positive:** run the same on the clean baseline capture made on the tools VM. The rule must not fire.
 3. **Syntax:** `suricata -T` loads the rules with no errors; Wazuh accepts the XML (`wazuh-logtest` and a manager restart without errors).
 
 The test script prints a table that goes into the README unchanged.
@@ -48,7 +48,7 @@ Live test 2026-10-22 (`python -I scripts/test_detections.py`): **11/11 pass**, e
 | Wazuh 100841 | 3 | Command-line HTTP request from a workstation (visibility, level 5) | — | 0 | 0 | 0 | **2** |
 | Wazuh 100842 | 3 | DNS-over-HTTPS from a client | T1071.004 | 0 | 0 | 0 | **1** |
 
-Pipeline and visibility rules (not case detections): 100860 (our Suricata SIDs at level 10), 100870–100876 (Zeek events searchable in Wazuh), 100880 (a Windows program seen in Zeek, T1105).
+Pipeline and visibility rules (not case detections): 100860 (my Suricata SIDs at level 10), 100870–100876 (Zeek events searchable in Wazuh), 100880 (a Windows program seen in Zeek, T1105).
 
 **Rule order matters in Wazuh:** sibling rules are tried in the order they are written. 100822 (large upload) is placed before 100820 (empty reply) because the 4.4 MB upload was answered with a 204, and 100840 before 100841 for the same reason. Both are covered by the unit tests.
 

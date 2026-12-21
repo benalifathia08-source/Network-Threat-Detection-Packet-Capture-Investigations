@@ -53,7 +53,7 @@ ars-soar[.]com has existed since 2019; sorrelapse[.]best was registered the day 
 ### 4.2 Ingress: scripts over HTTPS, then a program from a bare IP
 The two holtandberyl[.]com requests began in plain HTTP and were redirected to HTTPS, so only their size is visible (75 KB, 1.1 MB). The program came over **plain HTTP on port 9000**, from an IP with no domain name. ET Open fired five rules on this request. Zeek identified it as a Windows program and hashed it:
 
-| Hash | Value | How we got it |
+| Hash | Value | How I got it |
 |---|---|---|
 | SHA-256 | `b789adce70c028a6d17be45ec34667aa95586350ee0c4057e75b138b1ad35061` | Rebuilt from the HTTP stream **in memory** (tshark → hex → `sha256sum`, never written to disk) **and** computed by Zeek; both agree. VirusTotal: **45/70**, `trojan.capdoor/zusy` |
 | SHA-1 | `425efc5636affb32f4a72f73b5b80c26c54b15bc` | Zeek `files.log`, matches the rebuild |
@@ -67,7 +67,7 @@ One second before connecting to its server, the victim opened TLS to dns.google.
 ### 4.4 Command and control: a custom protocol on port 443
 Port 443 is open outbound almost everywhere, because it carries HTTPS. This connection is not HTTPS: the victim speaks first, with a binary block that is not a TLS handshake, and neither Suricata nor Zeek can identify the protocol. After a burst (84 KB up, 13.4 MB down in 18 s), the line goes quiet except for a **one-byte keep-alive every ~20 s**. That is a RAT waiting for its operator.
 
-The scenario's alert names the family (a "CNCmachineRMS RAT" signature). **No such signature fired with our ET Open ruleset (2026-10-20)**: the only Suricata event on this connection was a TCP anomaly ("excessive retransmissions"). That signature likely comes from a ruleset we don't have. It's the clearest case in this project for behaviour rules: ours catches the connection without knowing the family.
+The scenario's alert names the family (a "CNCmachineRMS RAT" signature). **No such signature fired with my ET Open ruleset (2026-10-20)**: the only Suricata event on this connection was a TCP anomaly ("excessive retransmissions"). That signature likely comes from a ruleset I don't have. It's the clearest case in this project for behaviour rules: mine catches the connection without knowing the family.
 
 ### 4.5 Reputation versus behaviour
 | Indicator | Reputation (2026-10-22) | Behaviour that gave it away |
@@ -142,16 +142,16 @@ Answer key opened on 2026-10-22, after sections 1–8 were final. They were not 
 | MAC address | ✅ 00:22:fb:ec:7e:e7 | |
 | Host name | ✅ DESKTOP-4VGYQX7 | |
 | User account | ✅ bdiaz | Same filter idea as the key (Kerberos names without `$`) |
-| SHA-256 of the program from 107.175.82[.]242:9000 | ✅ `b789adce…1ad35061` | **Exact match.** The key gets it with Wireshark *Export Objects*, which writes the live malware to disk; we rebuilt it in memory and had Zeek compute it, so the program never touched a disk |
+| SHA-256 of the program from 107.175.82[.]242:9000 | ✅ `b789adce…1ad35061` | **Exact match.** The key gets it with Wireshark *Export Objects*, which writes the live malware to disk; I rebuilt it in memory and had Zeek compute it, so the program never touched a disk |
 
 **Score: 5 of 5, nothing missed.**
 
-**One discrepancy in the key:** its scenario names the RAT server 195.**64**.128[.]106. In the capture the only connection of this kind goes to 195.**63**.128[.]106 (Zeek, Suricata and tshark agree), so we report the address seen in the traffic. The key confirms that no first and last name is available in this capture, as found in section 2.
+**One discrepancy in the key:** its scenario names the RAT server 195.**64**.128[.]106. In the capture the only connection of this kind goes to 195.**63**.128[.]106 (Zeek, Suricata and tshark agree), so I report the address seen in the traffic. The key confirms that no first and last name is available in this capture, as found in section 2.
 
-**Beyond the key:** the curl chain before the download, DoH to hide the C2 lookup, the RAT protocol's shape (84 KB up, 13.4 MB down in 18 s, then a 1-byte heartbeat every 20 s), and four tested detections. These include one that catches the RAT channel without the family signature our ruleset lacked.
+**Beyond the key:** the curl chain before the download, DoH to hide the C2 lookup, the RAT protocol's shape (84 KB up, 13.4 MB down in 18 s, then a 1-byte heartbeat every 20 s), and four tested detections. These include one that catches the RAT channel without the family signature my ruleset lacked.
 
-**Method check:** "verify a hash two ways" is now part of METHODOLOGY step 6. The first in-memory attempt produced a wrong SHA-256, caught only because we compared MD5 and SHA-1 with Zeek's.
+**Method check:** "verify a hash two ways" is now part of METHODOLOGY step 6. The first in-memory attempt produced a wrong SHA-256, caught only because I compared MD5 and SHA-1 with Zeek's.
 
 ## 10. Credits
 
-Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is our own analysis; it does not reproduce the site's text or answers.
+Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is my own analysis; it does not reproduce the site's text or answers.

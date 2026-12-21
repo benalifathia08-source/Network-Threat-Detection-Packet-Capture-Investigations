@@ -79,4 +79,4 @@ Score: <found> of <total>.
 
 ## 10. Credits
 
-Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is our own analysis; it does not reproduce the site's text or answers.
+Capture and exercise by Brad Duncan, malware-traffic-analysis.net. This report is my own analysis; it does not reproduce the site's text or answers.

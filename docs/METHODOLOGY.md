@@ -1,8 +1,8 @@
-# How we investigate a capture
+# How I investigate a capture
 
 The same steps for every case, so the three reports can be compared and the method itself can be shown in an interview. Each step lists the question, where the answer usually is, and a starting filter or command. Record every finding with its **UTC time** and **the evidence** (frame number, log line or alert). The report is written from these notes.
 
-Paths below assume the case was processed with `scripts/analyze_pcap.sh <case>` (built in M1): Zeek JSON logs and Suricata `eve.json` are in `/var/log/nsm/cases/<case>/`.
+Paths below assume the case was processed with `scripts/analyze_pcap.sh <case>`: Zeek JSON logs and Suricata `eve.json` are in `/var/log/nsm/cases/<case>/`.
 
 ## Step 0 — Know what you have
 

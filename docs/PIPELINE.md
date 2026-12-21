@@ -9,7 +9,7 @@ flowchart LR
     MTA["malware-traffic-analysis.net<br/>case page"] -->|"zip, downloaded<br/>inside the VM"| DL["/srv/cases/case-N/download<br/>(noexec disk)"]
     DL -->|"unzip + SHA-256"| PCAP["/srv/cases/case-N/pcap<br/>read-only .pcap"]
     PCAP --> SB{{"sandbox: user nsm,<br/>no network, read-only system"}}
-    SB --> SUR["Suricata 8 + ET Open<br/>+ our rules"]
+    SB --> SUR["Suricata 8 + ET Open<br/>+ my rules"]
     SB --> ZEEK["Zeek 8 LTS"]
     SUR -->|"eve.json"| OUT["/var/log/nsm/cases/case-N"]
     ZEEK -->|"conn, dns, http, ssl,<br/>files, ... (JSON)"| OUT
@@ -24,7 +24,7 @@ flowchart LR
 
 The zip is fetched with `curl` **on the tools VM**, never in a Windows browser. Some zips on the site contain malware next to the capture; on Windows, Defender would quarantine them and a wrong double-click would be the worst case. On Linux, a Windows program cannot run.
 
-`tools-vm/fetch_case.sh` does the download: HTTPS only, from this one site only, and it checks that the size matches the case page to the byte. Then `extract_pcap.py` **lists the zip before opening anything**. It refuses any zip that holds something other than exactly one `.pcap`/`.pcapng`, writes the capture under a name we choose (a path stored in a zip can point outside the folder, the "zip slip" trick), stops past 2 GB (zip bomb guard), and records the SHA-256 of both the zip and the capture in `case-info.json`.
+`tools-vm/fetch_case.sh` does the download: HTTPS only, from this one site only, and it checks that the size matches the case page to the byte. Then `extract_pcap.py` **lists the zip before opening anything**. It refuses any zip that holds something other than exactly one `.pcap`/`.pcapng`, writes the capture under a fixed name (a path stored in a zip can point outside the folder, the "zip slip" trick), stops past 2 GB (zip bomb guard), and records the SHA-256 of both the zip and the capture in `case-info.json`.
 
 ### 2. A separate disk that cannot run programs
 
@@ -63,9 +63,9 @@ Suricata and Zeek read hostile data: the packets were written by criminals. Thes
 
 Both write a **Community ID** for every connection: the same value in Suricata's alert and in Zeek's `conn.log` line. That is how an alert is linked to its full connection record in one search.
 
-**Zeek policy:** we don't use Zeek's default site policy (`local`) but our own copy, `tools-vm/ntd.zeek`. The default loads `detect-MHR`, which looks up the hash of every file in the traffic with an outside DNS service (Team Cymru). Our rule is that nothing leaves the lab, so it is removed. Ours also adds MAC addresses to `conn.log`, which helps identify the victim.
+**Zeek policy:** I don't use Zeek's default site policy (`local`) but my own copy, `tools-vm/ntd.zeek`. The default loads `detect-MHR`, which looks up the hash of every file in the traffic with an outside DNS service (Team Cymru). My rule is that nothing leaves the lab, so it is removed. My copy also adds MAC addresses to `conn.log`, which helps identify the victim.
 
-**Suricata rules:** ET Open has about 53,000 active rules. Seven are turned off (`tools-vm/suricata-disable.conf`): the checksum alerts. On our clean baseline they produced 6,920 of 6,940 alerts, all false. When you capture on the machine that sends the traffic, the network card fills in checksums *after* the capture point ("checksum offloading"), so every outgoing packet looks corrupt. `update_rules.sh` refreshes ET Open and applies this list; run it before each case.
+**Suricata rules:** ET Open has about 53,000 active rules. Seven are turned off (`tools-vm/suricata-disable.conf`): the checksum alerts. On my clean baseline they produced 6,920 of 6,940 alerts, all false. When you capture on the machine that sends the traffic, the network card fills in checksums *after* the capture point ("checksum offloading"), so every outgoing packet looks corrupt. `update_rules.sh` refreshes ET Open and applies this list; run it before each case.
 
 **Each run gets its own folder**, named by case and UTC time: `/var/log/nsm/cases/case-1-20261021T211200Z/`. For convenience, `/var/log/nsm/latest/case-1` always points to the newest run. A `run-info.json` in the folder records the capture hash, the sensor versions, the ruleset date and the number of lines per log, which goes into the report header.
 
@@ -73,11 +73,11 @@ Both write a **Community ID** for every connection: the same value in Suricata's
 
 The tools VM's Wazuh agent (006) watches `/var/log/nsm/cases/*/...` and tags each line with labels (`nsm.sensor` = suricata or zeek, `nsm.log` = dns, http, ...). Wazuh gets the Suricata **alerts** (`suricata/alerts.json`) and the main Zeek logs; the full `eve.json` stays on the VM, since Zeek already ships the protocol details.
 
-**Two agent behaviours we had to work around** (found 2026-10-21, good interview material):
+**Two agent behaviours I had to work around** (found 2026-10-21):
 
 | What the agent does | What went wrong | Fix in `tools-vm/publish_logs.py` |
 |---|---|---|
-| It starts reading a newly found file **from the end** | Our first run wrote complete logs: Wazuh received **nothing** | Create the files empty, wait until the agent's own log says it is watching them ("New file that matches"), then write the lines |
+| It starts reading a newly found file **from the end** | My first run wrote complete logs: Wazuh received **nothing** | Create the files empty, wait until the agent's own log says it is watching them ("New file that matches"), then write the lines |
 | Its internal queue holds 1,024 lines; extra lines are dropped | A big capture written at once would lose events silently | Write at most 300 lines per second |
 | It remembers every path it ever watched, even after deletion | A re-run into a deleted-and-recreated folder was ignored | Folder names include the time, so they never repeat |
 
@@ -88,7 +88,7 @@ On the server:
 | Rule | Level | What |
 |---|---|---|
 | 86601 (Wazuh's own) | 3 | Any Suricata alert |
-| 100860 | 10 | One of **our** Suricata rules fired (SID 1004xxx) |
+| 100860 | 10 | One of **my** Suricata rules fired (SID 1004xxx) |
 | 100870 | 0 | Any Zeek line (parent rule, not stored) |
 | 100871–100875 | 3 | Zeek DNS, HTTP, TLS, files, DHCP/Kerberos/software: searchable in the dashboard |
 | 100876 | 5 | Zeek notice (Zeek's own warnings, e.g. a bad certificate) |
@@ -101,7 +101,7 @@ One thing to know: in Wazuh the **alert time is when Wazuh read the line**, not 
 
 ### 6. Testing the rules
 
-`wazuh/logtest.py` sends sample events to the Wazuh server's test interface and compares the rule that matched with an expected list (`detections/tests/`). This tests the rule logic without waiting for real traffic. The real test then comes from the captures themselves (M3–M6).
+`wazuh/logtest.py` sends sample events to the Wazuh server's test interface and compares the rule that matched with an expected list (`detections/tests/`). This tests the rule logic without waiting for real traffic. The real test then comes from the captures themselves.
 
 ## Commands you will use
 

@@ -6,13 +6,13 @@ Source: the training exercises at <https://www.malware-traffic-analysis.net/trai
 
 1. **Different stories.** One infection type per case (for example an information stealer, a loader or backdoor, a remote access tool), so the reports don't repeat each other.
 2. **Recent.** 2024–2026 malware families are what job interviews ask about.
-3. **Active Directory victim if possible.** Ties into Project 1 and shows the Kerberos/LDAP steps of the method.
+3. **Active Directory victim if possible.** Ties into my AD Identity Detection Lab and shows the Kerberos/LDAP steps of the method.
 4. **A capture of reasonable size.** Under about 50 MB keeps Suricata and Zeek fast on a 4–6 GB VM.
 5. **An answer key exists**, so the reports can be measured.
 
 ## Shortlist (from the exercise list on 2026-10-20)
 
-Families come from the titles only. The scenario page is read at M2 to confirm what each case is about and its size.
+Families come from the titles only. The scenario page is read later to confirm what each case is about and its size.
 
 | Date | Title | Family (from title) | Note |
 |---|---|---|---|
