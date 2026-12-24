@@ -52,3 +52,5 @@ The three cases above were used to write the rules, so they cannot show how the 
 | unseen-3 | 2026-02-28 | 5,167,384 |
 | unseen-4 | 2025-06-13 | 39,323,449 |
 | unseen-5 | 2025-01-22 | 20,534,228 |
+
+Rules frozen in commit `b82600d`. Result: 3 of 5 caught, see the [README](../README.md#on-five-infections-the-rules-had-never-seen).

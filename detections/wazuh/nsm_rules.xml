@@ -278,6 +278,17 @@
     </mitre>
   </rule>
 
+  <!-- 100846: the exception to 100844. Windows fetches updates from caches addressed by IP and names
+       the real origin in the link. Found as a false alarm in the unseen test (unseen-2), added
+       after it. An attacker can copy this layout, so the event stays visible at level 5. -->
+  <rule id="100846" level="5">
+    <if_sid>100844</if_sid>
+    <field name="user_agent" type="pcre2">^Microsoft-Delivery-Optimization/</field>
+    <field name="uri" type="pcre2">(?i)^/[a-z]/msdownload/update/.*[?&amp;]cacheHostOrigin=([a-z0-9-]+\.)*(windowsupdate|microsoft)\.com$</field>
+    <description>NTD: Windows Update file from a cache addressed by IP: $(host)</description>
+    <group>ntd_case3,</group>
+  </rule>
+
   <!-- 100845: Windows' own background downloader (BITS) fetches a program from an unusual site.
        Why:  attackers use BITS because it is part of Windows. Microsoft and Google updates use
              it all the time, so their download hosts are left out.

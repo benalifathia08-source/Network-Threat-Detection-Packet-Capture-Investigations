@@ -101,7 +101,7 @@ One thing to know: in Wazuh the **alert time is when Wazuh read the line**, not 
 
 ### 6. Testing the rules
 
-`wazuh/logtest.py` sends sample events to the Wazuh server's test interface and compares the rule that matched with an expected list (`detections/tests/`). This tests the rule logic without waiting for real traffic. The real test then comes from the captures themselves.
+`wazuh/logtest.py` sends sample events to the Wazuh server's test interface and compares the rule that matched with an expected list (`detections/tests/`). `run_scenarios.py` does the same with whole sequences (beacons, uploads in parts, normal situations). This tests the rule logic without waiting for real traffic. The real test then comes from the captures themselves.
 
 ## Commands you will use
 

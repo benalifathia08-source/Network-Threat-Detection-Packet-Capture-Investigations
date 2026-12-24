@@ -120,6 +120,8 @@ Live test 2026-10-22 (`scripts/test_detections.py`, runs `case-1-20261022T224613
 
 ET Open fired 9 alerts: 5 on the program download (dotted-quad executable, curl to dotted quad, PE download, MZ response from a dotted quad, packed executable), 1 on DoH, 1 Microsoft connectivity test, and 2 protocol anomalies. **No ET rule identified the RAT channel.** **Measured before written:** "connection longer than 30 minutes" was rejected, because two genuine Microsoft TLS connections in this capture also lasted over 30 minutes. "Not TLS on 443" separates the RAT cleanly.
 
+**Update 2026-12-24.** The table above is the October version. The rules were improved since: 100840 also covers certutil, Python, Go and Node.js, and three rules were added for variants (program from a bare IP, HTTP on 443, SSH on 443). The counts here are unchanged. Current rules and results: [`detections/README.md`](../../detections/README.md).
+
 ## 8. Recommendations
 
 1. **Contain now:** the RAT session was still open when the capture ended. Isolate DESKTOP-4VGYQX7 and block 195.63.128[.]106 and 107.175.82[.]242 at the firewall.

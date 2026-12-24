@@ -112,6 +112,8 @@ Live test 2026-10-21 (`scripts/test_detections.py`, runs `case-1-20261021T213022
 
 ET Open rules that already fired: Lumma C2 domain in DNS (12) and TLS SNI (17), the victim fingerprinting GET (1), `.su` and `.cc` TLD queries (14), `.su` HTTP request (6). **What the custom rules add:** all three are about **behaviour, not names**. They keep working when the attacker changes domains, which Lumma does constantly. Rule definitions and reasoning: [`detections/`](../../detections/).
 
+**Update 2026-12-24.** The table above is the October version. The rules were improved since: 100801 now covers every port and UDP, and 100803 raises one alert per 100 lookups: **7** here. 1004001 (2) and 100801 (3) are unchanged. Current rules and results: [`detections/README.md`](../../detections/README.md).
+
 ## 8. Recommendations
 
 1. **Contain:** isolate DESKTOP-ES9F3ML from the network.

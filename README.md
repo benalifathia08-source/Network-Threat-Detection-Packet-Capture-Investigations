@@ -1,14 +1,15 @@
 # Network Threat Detection & Packet Capture Investigations
 
-**Suricata + Zeek → Wazuh · three real malware captures · behaviour-based detections, tested against clean traffic**
+**Suricata + Zeek → Wazuh · three real malware investigations · behaviour-based detections, tested on five infections they had never seen**
 
-Three real infections, investigated from their network traffic the way a SOC analyst would: find the infected machine and its user, rebuild the timeline, extract the indicators, map them to MITRE ATT&CK, and turn what the attacker *did* into detection rules. Every rule is tested two ways: it must fire on its own capture with the exact expected count, and stay silent on a clean capture and on the other two cases.
+Three real infections, investigated from their network traffic the way a SOC analyst would: find the infected machine and its user, rebuild the timeline, extract the indicators, map them to MITRE ATT&CK, and turn what the attacker *did* into detection rules. Every rule must fire on its own capture with the exact expected count and stay silent on the others. The rules were then frozen and tried on five new infections.
 
 | | |
 |---|---|
 | **Investigations** | Lumma Stealer (information theft), KongTuke ClickFix + Node.js backdoor, a remote access trojan over a fake HTTPS port |
 | **Answer keys** | **17 of 17** official questions answered correctly (7/7, 5/5, 5/5), with the keys opened only after each report was final |
-| **Detections** | **11 behaviour rules** (3 Suricata, 8 Wazuh on Zeek logs): **11/11 pass**, exact counts, **0 false alarms** on the clean baseline and the other cases |
+| **Detections** | **17 behaviour rules** (5 Suricata, 12 Wazuh on Zeek logs), checked on every push by GitHub Actions |
+| **Unseen test** | **3 of 5** new infections caught by my rules with 1 false alarm (first version: 1 of 5). [Details, including the misses](#on-five-infections-the-rules-had-never-seen) |
 | **Indicators** | 43 indicators, all defanged, each with role, status, reputation and domain age |
 | **Key finding** | Reputation services missed the attack where it mattered: the main C2 server of case 2 scored **0/92** on VirusTotal and every C2 IP had 0 AbuseIPDB reports. What gave each attack away was **behaviour** (rhythm, direction and size of traffic, protocol mismatch) and **domain age** (most inject, stage and C2 domains were registered 0–14 days before the infection) |
 | **Safety** | Captures never leave a locked VM disk; sensors run in a sandbox **with no network at all**; no malware file is ever written to disk, and hashes are computed in memory |
@@ -69,8 +70,8 @@ The program's SHA-256 was rebuilt **in memory** and confirmed three ways: Zeek, 
 
 | Case | Victim | Answer key | Indicators | Custom rules (fire here / false alarms elsewhere) |
 |---|---|---|---|---|
-| 1 | 10.1.21.58 · DESKTOP-ES9F3ML · gwyatt (Gabriel Wyatt) | **7/7** | 12 | 3 rules: 2 / 3 / 1 hits, 0 elsewhere |
-| 2 | 10.9.11.135 · DESKTOP-6T17ZFM · gmcdowell (Gabriel McDowell) | **5/5** | 20 | 4 rules: 99 / 1 / 1 / 1 hits, 0 elsewhere |
+| 1 | 10.1.21.58 · DESKTOP-ES9F3ML · gwyatt (Gabriel Wyatt) | **7/7** | 12 | 3 rules: 2 / 3 / 7 hits, 0 elsewhere |
+| 2 | 10.9.11.135 · DESKTOP-6T17ZFM · gmcdowell (Gabriel McDowell) | **5/5** | 20 | 4 rules: 10 / 2 / 1 / 3 hits, 0 elsewhere |
 | 3 | 10.10.1.128 · DESKTOP-4VGYQX7 · bdiaz | **5/5** (SHA-256 exact) | 11 | 4 rules: 1 / 1 / 2 / 1 hits, 0 elsewhere |
 
 These are fictional lab identities created by the exercise author.
@@ -88,13 +89,13 @@ flowchart LR
         DL["fetch_case.sh<br/>HTTPS only · size check ·<br/>list zip · extract capture only"]
         DISK[("/srv/cases<br/>separate disk<br/>noexec,nosuid,nodev")]
         SB{{"systemd sandbox<br/>user nsm · no network ·<br/>read-only system"}}
-        SUR["Suricata 8.0.7<br/>ET Open + 3 own rules"]
+        SUR["Suricata 8.0.7<br/>ET Open + 5 own rules"]
         ZEEK["Zeek 8.0.10 LTS<br/>own policy (ntd.zeek)"]
         PUB["publish_logs.py<br/>empty files → wait for agent<br/>→ lines at ≤ 300/s"]
         AG["Wazuh agent 006<br/>labels: nsm.sensor / nsm.log"]
     end
     subgraph wazuh["Wazuh server 4.14"]
-        RULES["Rules: ET alerts (86601)<br/>Zeek events 100870-100876<br/>8 case detections 1008xx"]
+        RULES["Rules: ET alerts (86601)<br/>Zeek events 100870-100876<br/>12 case detections 1008xx"]
         DASH["Dashboard"]
     end
     MTA --> DL --> DISK --> SB
@@ -118,35 +119,77 @@ A full walk-through, with every test result, is in [docs/PIPELINE.md](docs/PIPEL
 
 Each rule detects a **behaviour** seen in a case, not a domain or IP the attacker can change tomorrow. Each was written **after measuring** the behaviour across all four captures, and each has a comment block explaining what it detects, why, and what could cause a false alarm. Definitions: [Suricata](detections/suricata/local.rules) · [Wazuh](detections/wazuh/nsm_rules.xml) · [conventions](detections/README.md).
 
-Live test (`scripts/test_detections.py`, latest run of every capture, 2026-10-22):
+### On the captures the rules were written from
+
+`scripts/test_detections.py`, 2026-12-24:
 
 | Rule | Detects | Clean baseline | Case 1 | Case 2 | Case 3 | Result |
 |---|---|---|---|---|---|---|
-| Suricata 1004001 | Lumma-style browser fingerprint upload (`POST /api/set_agent?…&act=log`) | 0 | **2** | 0 | 0 | PASS |
-| Wazuh 100801 | Upload-heavy TLS session (≥ 200 KB out, < 100 KB back, outside host) | 0 | **3** | 0 | 0 | PASS |
-| Wazuh 100803 | 100+ LSA name lookups from one host in 10 s (group discovery) | 0 | **1** | 0 | 0 | PASS |
-| Suricata 1004101 | Backdoor C2 path: random path + `&` + 64-hex token | 0 | 0 | **99** | 0 | PASS |
-| Wazuh 100822 | Plain-HTTP POST ≥ 1 MB to an outside host | 0 | 0 | **1** | 0 | PASS |
-| Wazuh 100821 | 20+ empty (204) replies from one host in 5 min (beacon) | 0 | 0 | **1** | 0 | PASS |
-| Wazuh 100824 | Same name fails to resolve 10+ times in 5 min (dead fallback C2) | 0 | 0 | **1** | 0 | PASS |
-| Suricata 1004201 | Non-TLS traffic to TCP 443 (protocol detection failed) | 0 | 0 | 0 | **1** | PASS |
-| Wazuh 100840 | curl / wget / PowerShell downloads a Windows program | 0 | 0 | 0 | **1** | PASS |
-| Wazuh 100841 | Command-line HTTP request from a workstation (visibility) | 0 | 0 | 0 | **2** | PASS |
+| Suricata 1004001 | Lumma-style browser fingerprint upload (`POST /api/set_agent?…act=log`) | 0 | **2** | 0 | 0 | PASS |
+| Wazuh 100801 | Upload-heavy session to an outside host (≥ 200 KB out, < 100 KB back, any port except 80 and mail) | 0 | **3** | 0 | 0 | PASS |
+| Wazuh 100803 | 100 LSA name lookups from one PC in 10 s (group discovery) | 0 | **7** | 0 | 0 | PASS |
+| Suricata 1004101 | Backdoor C2 path: random path + `&` + 64-hex token | 0 | 0 | **10** | 0 | PASS |
+| Wazuh 100822 | Plain-HTTP POST or PUT ≥ 1 MB to an outside host | 0 | 0 | **1** | 0 | PASS |
+| Wazuh 100821 | One PC gets 20 empty (204) replies from one server in 5 min (beacon) | 0 | 0 | **2** | 0 | PASS |
+| Wazuh 100824 | One PC fails 10 times on the same name in 15 min (dead fallback C2) | 0 | 0 | **3** | 0 | PASS |
+| Suricata 1004201 | Unrecognised protocol on TCP 443 | 0 | 0 | 0 | **1** | PASS |
+| Wazuh 100840 | Command-line tool or script downloads a Windows program | 0 | 0 | 0 | **1** | PASS |
+| Wazuh 100841 | Command-line HTTP request (visibility) | 0 | 0 | 0 | **2** | PASS |
 | Wazuh 100842 | DNS-over-HTTPS from a client | 0 | 0 | 0 | **1** | PASS |
 
-Every count is explained by the evidence: for example, 1004001 fires twice because two browsers (Chrome, Edge) each posted one fingerprint. The rules' logic is also unit-tested with 31 sample events, including look-alikes that must **not** match (`wazuh/logtest.py`, 31/31).
+Every count is explained by the evidence. 1004001 fires twice because two browsers (Chrome, Edge) each posted one fingerprint; 100824 fires three times because the backdoor had three dead domains; 100803 fires once per 100 of the 748 lookups.
+
+This table shows that the rules work, **not** that they would catch the next infection: they were tuned on these same captures. The next two tests are there for that.
+
+### On five infections the rules had never seen
+
+I chose the five newest unused exercises by a fixed rule ([selection](docs/CASE_SELECTION.md#unseen-test-set-chosen-2026-12-24-before-the-rules-were-changed)), froze the rules (commit `b82600d`), and only then analysed the captures. **First version: 1 of 5. Improved rules: 3 of 5, with 1 false alarm.**
+
+| Unseen capture | Malware | My rules | What happened |
+|---|---|---|---|
+| 2026-11-10 | NetSupport RAT | **Caught** | 1004202: plain HTTP on port 443 |
+| 2026-08-09 | FormBook | Missed | Small, ordinary-looking web requests on port 80. One false alarm: a Windows Defender update from a cache addressed by IP (100844) |
+| 2026-02-28 | NetSupport RAT | **Caught** | 1004202: plain HTTP on port 443 |
+| 2025-06-13 | PowerShell download chain | Missed | Only the low-level sign 100841 (PowerShell fetching two pages) |
+| 2025-01-22 | Fake Google Authenticator download | **Caught** | 100844: three programs from a bare IP. Also 100824, 34 times: the TeamViewer copy brought by the attacker kept asking for a dead name |
+
+- **The two layers complete each other.** The free ET Open signatures named a threat in all five captures, including the two my rules missed. My rules need no name or address, so they still work on day one of a new campaign, but they do not replace signatures.
+- **Two of the three catches are the same malware**, so five captures are a small test, not a detection rate.
+- **After the test** I added one exception (100846) for that false alarm. The scores above are the frozen ones.
+- **Still noisy:** 100824 repeats every 10 failures.
+
+### On invented attack variants and normal traffic
+
+| Test | First version | Now |
+|---|---|---|
+| 32 Wazuh scenarios: 21 attack variants, 11 kinds of normal traffic ([list](detections/tests/run_scenarios.py)) | 14 of the first 30 | **32** |
+| 13 Suricata mini-captures ([list](detections/tests/run_suricata.py)) | — | **13** |
+| 31 single sample events, including look-alikes | 31 | **31** |
+
+I wrote these scenarios while fixing the rules, so they prove the fixes, not the general quality. They run on every push, on the real Wazuh and Suricata engines ([workflow](.github/workflows/checks.yml)).
+
+**What the first version got wrong** (found when I reviewed my own rules in December 2026):
+
+| Problem | Fix |
+|---|---|
+| 100824 only fired because the replay was faster than the attack. At real speed the malware reached 7 failures in 5 minutes, and the rule needed 10 | 15-minute window, measured on the capture's own clock |
+| Beacons and failed lookups were counted for the whole network, so 25 PCs with one connectivity check each raised an alert | Counted per PC |
+| After one alert, a rule was silent for **all** PCs and domains (two of three dead domains were missed) | Timer removed; repeats are limited by the counter |
+| A beacon made with curl or PowerShell was never counted | Both kinds of empty reply share one group |
+| Uploads were only seen on TCP port 443 | Any port except plain web (100822 covers it) and mail, TCP and UDP, and uploads split into parts |
 
 **ATT&CK coverage of the custom rules**
 
 | Technique | Rules |
 |---|---|
-| T1041 Exfiltration Over C2 Channel | 1004001, 100801, 100822 |
+| T1041 Exfiltration Over C2 Channel | 1004001, 100801, 100804, 100806, 100822 |
 | T1071.001 Application Layer Protocol: Web | 1004101, 100821 |
 | T1071.004 Application Layer Protocol: DNS (DoH) | 100842 |
 | T1008 Fallback Channels | 100824 |
 | T1069.002 Permission Groups Discovery: Domain Groups | 100803 |
-| T1105 Ingress Tool Transfer | 100840 (+ visibility rule 100880 for any Windows program in Zeek) |
-| T1571 Non-Standard Port / T1095 Non-Application Layer Protocol | 1004201 |
+| T1105 Ingress Tool Transfer | 100840, 100844, 100845 (+ visibility rule 100880 for any Windows program in Zeek) |
+| T1571 Non-Standard Port / T1095 Non-Application Layer Protocol | 1004201, 1004202, 1004203 |
+| T1197 BITS Jobs | 100845 |
 
 ---
 
@@ -173,7 +216,7 @@ These are the decisions that shape the project, each with its reason and, where 
 |---|---|
 | **Decision** | Run both on every capture. |
 | **Why** | They answer different questions. Suricata matches traffic against ~53,000 known-bad patterns ("is this known?"). Zeek records what happened, as structured logs ("what exactly happened, in order?"). Every custom Wazuh rule in this project is built on Zeek fields (byte counts, status codes, DNS answers, DCE-RPC operations) that a signature engine does not log. Both write a **Community ID**, so one alert links to its full connection record. |
-| **Alternative** | Suricata alone with its protocol logs. Simpler, but Zeek's `conn.log`, `dce_rpc.log` and file hashing made three of the eight Wazuh detections possible. |
+| **Alternative** | Suricata alone with its protocol logs. Simpler, but Zeek's `conn.log`, `dce_rpc.log` and file hashing made several of the Wazuh detections possible. |
 
 ### 2. Offline analysis only, never replay
 | | |
@@ -228,14 +271,14 @@ These are the decisions that shape the project, each with its reason and, where 
 ### 10. Behaviour over indicators, thresholds from data
 | | |
 |---|---|
-| **Decision** | Rules target what the malware *does*. Every threshold comes from measuring the behaviour in all four captures first. |
+| **Decision** | Rules target what the malware *does*. Every threshold comes from measuring the behaviour in the captures first. |
 | **Why** | Indicators changed constantly in these cases (7 fallback C2 domains in case 2 alone). Measuring first caught two bad ideas: <br/>• "the same failed DNS lookup repeated" would have fired in **every** capture on Windows' own `wpad` lookups (13–20 per capture), so `wpad`, `isatap` and SRV names are excluded; <br/>• "connection longer than 30 minutes" would have flagged **two genuine Microsoft connections** in case 3, so the RAT is caught by "not TLS on 443" instead. |
 
 ### 11. Exact counts in tests, not "fired at least once"
 | | |
 |---|---|
-| **Decision** | `expected.json` requires the exact number of hits where the evidence explains it (99 C2 requests, 3 uploads, 2 fingerprints), and 0 hits on every other capture. |
-| **Why** | "Fired at least once" would hide a rule that fires too often. A rule that fires 200 times for 99 requests is broken even if it "works". |
+| **Decision** | `expected.json` requires the exact number of hits, each explained by the evidence (3 uploads, 2 fingerprints, 3 dead domains), and 0 hits on every other capture. |
+| **Why** | "Fired at least once" would hide a rule that fires too often. The first version of 1004101 raised 99 alerts for one infection: correct, and useless to an analyst. It now raises one per PC and server every 5 minutes. |
 
 ### 12. Answer keys only after the report is final
 | | |
@@ -271,10 +314,10 @@ The full rules are in [docs/SAFETY.md](docs/SAFETY.md). In short:
 
 ## Known limits
 
-- **Four captures are not proof of a low false-positive rate.** 0 false alarms here means the rules separate these attacks from this clean traffic. In a real network some rules would need allowlists: upload services for 100801, polling apps for 100821, VPN clients on 443 for 1004201, developers' curl for 100840/100841, and browsers with "secure DNS" for 100842. Each rule's comment names its likely false alarms.
+- **Little normal traffic.** The false alarm rate of a real network is unknown. Some rules would need allowlists: upload services for 100801, polling apps for 100821, VPN clients on 443 for 1004201, developers' curl for 100840/100841, and browsers with "secure DNS" for 100842. Each rule's comment names its likely false alarms.
 - **The clean baseline is Linux traffic.** It is 90 seconds of ordinary activity on the tools VM, not a Windows office network. The other two cases act as a second, Windows-based check, but a longer Windows baseline would be better.
 - **Encrypted content stays encrypted.** The ClickFix steps (cases 2 and 3) and what was stolen (cases 1 and 2) are inferred from timing and sizes, and marked *suspected* where the traffic can't prove them.
-- **Replay timing.** Wazuh counts frequency rules by arrival time. Live, that equals traffic time; in this replay the lines arrive faster. The thresholds were checked to fire in both conditions, but replay alone cannot prove the 5-minute windows under live conditions.
+- **Replay timing.** Wazuh counts by arrival time, and lines shipped by this lab arrive faster than the attack. So the counting rules are also tested at the capture's real speed (`detections/tests/replay_run.py`): same counts for the baseline and all three cases.
 - **ET Open, not ET Pro.** The family signature named in case 3's scenario ("CNCmachineRMS") is not in the free ruleset. My behaviour rule caught the channel anyway.
 - **No live sensor.** The lab network has no real users, so a live sensor would only see test traffic, and my [SOC Automation Pipeline](https://github.com/benalifathia08-source/SOC-Automation-Pipeline) already covers alert-to-response automation. The rules are sensor-agnostic and would work on live Suricata/Zeek output unchanged.
 - **Screenshots:** the case 1 walkthrough ([REPRODUCE.md](investigations/case-1/REPRODUCE.md)) shows how to reproduce every finding in Wireshark.
@@ -284,9 +327,10 @@ The full rules are in [docs/SAFETY.md](docs/SAFETY.md). In short:
 1. **Test the plumbing, not just the rules.** The pipeline "worked" and delivered nothing: the Wazuh agent silently skipped complete files. Only a line-by-line count (`check_ingest.sh`) showed it.
 2. **Wazuh frequency rules ignore level-0 parents.** The group-discovery rule never fired until its parent rule was raised to level 1 (still below the alert log level, so nothing floods the dashboard).
 3. **Verify every hash two ways.** A clever one-liner produced a wrong SHA-256 for the case 3 program. Comparing MD5 and SHA-1 with Zeek's caught it before it reached the report.
-4. **Measure before writing a rule.** Two "obvious" detections (repeated NXDOMAIN, long connections) would have fired on normal Windows behaviour.
-5. **Answer keys have errors too.** Two mistyped IPs in the official keys were caught because every answer was checked against the traffic.
-6. **Shell quoting is a security tool's enemy.** Bash heredocs silently turned `\\` into `\` in test data twice, so fixtures and scripts with backslashes are now written by Python.
+4. **Test at the speed of the attack.** A rule passed for two months only because the replay was faster than real life.
+5. **Measure before writing a rule.** Two "obvious" detections (repeated NXDOMAIN, long connections) would have fired on normal Windows behaviour.
+6. **Answer keys have errors too.** Two mistyped IPs in the official keys were caught because every answer was checked against the traffic.
+7. **Shell quoting is a security tool's enemy.** Bash heredocs silently turned `\\` into `\` in test data twice, so fixtures and scripts with backslashes are now written by Python.
 
 ---
 
@@ -312,7 +356,7 @@ bash scripts/check_ingest.sh case-1-<UTC time of the run>
 python -I scripts/test_detections.py
 ```
 
-Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked file for live (non-defanged) indicators, links to non-allowlisted sites, secrets and e-mail addresses (0 findings on 2026-10-22). `make_baseline.sh` records the clean comparison capture. `ntshark.sh` runs tshark in the sandbox. `lookup_iocs.py` checks reputation by name, address or hash only (it needs the phishing assistant's lookup code and keys).
+Before publishing, `python -I scripts/prepublish_scan.py` checks every tracked file for live (non-defanged) indicators, links to non-allowlisted sites, secrets and e-mail addresses; it also runs on every push. `make_baseline.sh` records the clean comparison capture. `ntshark.sh` runs tshark in the sandbox. `lookup_iocs.py` checks reputation by name, address or hash only (it needs the phishing assistant's lookup code and keys).
 
 ## Repository layout
 

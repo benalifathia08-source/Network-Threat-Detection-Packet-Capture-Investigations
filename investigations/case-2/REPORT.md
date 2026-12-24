@@ -121,6 +121,8 @@ Live test 2026-10-22 (`scripts/test_detections.py`, runs `case-1-20261022T224613
 
 ET Open rules that fired: LandUpdate808 inject domain (2), `.cfd` TLD (2), protocol anomalies (12). **What the custom rules add:** coverage of the backdoor itself (beacon, URL layout, upload, fallback behaviour), none of it based on a domain or an IP. **Measured before written:** a plain "repeated NXDOMAIN" rule would have fired in every capture on Windows' own `wpad` lookups (13–20 per capture). The exclusion is in the rule, with its reason.
 
+**Update 2026-12-24.** The table above is the October version. The rules were improved since: 1004101 now raises one alert per PC and server every 5 minutes (**10** instead of 99), 100821 fires **2** times and 100824 **3** times, once per dead domain. The first version of 100824 (10 failures in 5 min) only fired because the replay was faster than the attack: at real speed the malware reached 7. It now counts per PC over 15 minutes. Current rules and results: [`detections/README.md`](../../detections/README.md).
+
 ## 8. Recommendations
 
 1. **Contain:** isolate DESKTOP-6T17ZFM. The backdoor gives the attacker remote command execution and survived a logon.
