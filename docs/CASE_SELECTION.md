@@ -40,3 +40,15 @@ Why Natureforce over WarmCookie and "You dirty rat!": it is the newest, and it a
 Total download: 109.4 MB for the three zips.
 
 **Outcome (2026-10-22):** all three investigated; answer keys 7/7, 5/5 and 5/5.
+
+## Unseen test set (chosen 2026-12-24, before the rules were changed)
+
+The three cases above were used to write the rules, so they cannot show how the rules do on new infections. For that, five more captures were chosen by a fixed rule: **the five newest exercises on the list that were not used yet**. Only dates and file sizes were read. The scenario pages stayed closed, and the rules were frozen before the first capture was analysed.
+
+| Id | Exercise date | Zip size (bytes) |
+|---|---|---|
+| unseen-1 | 2026-11-10 | 29,164,065 |
+| unseen-2 | 2026-08-09 | 12,792,967 |
+| unseen-3 | 2026-02-28 | 5,167,384 |
+| unseen-4 | 2025-06-13 | 39,323,449 |
+| unseen-5 | 2025-01-22 | 20,534,228 |
