@@ -11,7 +11,7 @@
 #   browser, and matches the URL layout + body shape, not a domain or IP that changes.
 # False alarms: a legitimate web app with the same API path and body layout (unlikely);
 #   no hits on the clean baseline.
-alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD Lumma-style browser fingerprint upload (POST /api/set_agent act=log)"; flow:established,to_server; http.method; content:"POST"; http.uri; content:"/api/set_agent?"; startswith; content:"&act=log"; content:"&agent="; http.request_body; content:"timestamp="; startswith; content:"&system="; distance:0; classtype:trojan-activity; metadata:case 1, created 2026_10_21, author ftou7, mitre_technique T1041; sid:1004001; rev:1;)
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD Lumma-style browser fingerprint upload (POST /api/set_agent act=log)"; flow:established,to_server; http.method; content:"POST"; http.uri; content:"/api/set_agent?"; startswith; content:"act=log"; content:"agent="; http.request_body; content:"timestamp="; startswith; content:"&system="; distance:0; classtype:trojan-activity; metadata:case 1, created 2026_10_21, author ftou7, mitre_technique T1041; sid:1004001; rev:2;)
 
 # --- Case 2: KongTuke / ClickFix, Node.js backdoor (2026-09-11 exercise) -------------
 # 1004101 - backdoor HTTP C2 path: random lowercase path + "&" + 64-hex token.
@@ -23,7 +23,8 @@ alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD Lumma-style browse
 #   99 matching requests in case 2, 0 in the clean baseline and cases 1 and 3.
 # False alarms: a web app using "&" + a SHA-256 value right after a short path. The
 #   rule needs the token to be exactly 64 hex characters, directly after the "&".
-alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD KongTuke-style backdoor HTTP C2 path (random path + & + 64-hex token)"; flow:established,to_server; http.uri; content:"&"; pcre:"/^\/[a-z0-9\/]{1,40}&[0-9a-f]{64}(?:\/[a-z0-9]*)?$/"; classtype:trojan-activity; metadata:case 2, created 2026_10_22, author ftou7, mitre_technique T1071.001; sid:1004101; rev:1;)
+# Volume: one alert per PC and server every 5 minutes. Version 1 raised 99 alerts for one infection.
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD KongTuke-style backdoor HTTP C2 path (random path + & + 64-hex token)"; flow:established,to_server; http.uri; content:"&"; pcre:"/^\/[a-z0-9\/]{1,40}&[0-9a-f]{64}(?:\/[a-z0-9]*)?$/i"; threshold:type limit, track by_both, count 1, seconds 300; classtype:trojan-activity; metadata:case 2, created 2026_10_22, author ftou7, mitre_technique T1071.001; sid:1004101; rev:2;)
 
 # --- Case 3: Natureforce, RAT over a custom protocol (2026-10-01 exercise) -----------
 # 1004201 - traffic to TCP 443 that is not TLS (protocol detection failed).
@@ -38,3 +39,10 @@ alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"FTOU7 NTD KongTuke-style bac
 # Measured first: "connection longer than 30 minutes" would NOT work: two genuine
 #   Microsoft TLS connections in the same capture also lasted over 30 minutes.
 alert tcp $HOME_NET any -> $EXTERNAL_NET 443 (msg:"FTOU7 NTD Non-TLS traffic to TCP 443 (protocol detection failed)"; flow:established,to_server; app-layer-protocol:failed; flowbits:isnotset,ntd.non_tls_443; flowbits:set,ntd.non_tls_443; classtype:bad-unknown; metadata:case 3, created 2026_10_22, author ftou7, mitre_technique T1571; sid:1004201; rev:1;)
+
+# 1004202 / 1004203 - plain HTTP or SSH on TCP 443.
+# Why: 1004201 only fires when Suricata does NOT recognise the protocol. Known protocols that
+#   do not belong on 443 passed unseen (found by testing, 2026-12-24).
+# False alarms: SSH servers placed on 443 to pass a firewall; badly configured web servers.
+alert http $HOME_NET any -> $EXTERNAL_NET 443 (msg:"FTOU7 NTD Plain HTTP on TCP 443"; flow:established,to_server; http.method; content:!"CONNECT"; threshold:type limit, track by_both, count 1, seconds 300; classtype:bad-unknown; metadata:case 3, created 2026_12_24, author ftou7, mitre_technique T1571; sid:1004202; rev:1;)
+alert ssh $HOME_NET any -> $EXTERNAL_NET 443 (msg:"FTOU7 NTD SSH on TCP 443"; flow:established,to_server; threshold:type limit, track by_both, count 1, seconds 300; classtype:bad-unknown; metadata:case 3, created 2026_12_24, author ftou7, mitre_technique T1571; sid:1004203; rev:1;)

@@ -1,0 +1,48 @@
+# Runs the attack and normal-traffic scenarios on the real engines. The tests on real captures need
+# the lab: malware captures are never uploaded here.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: for f in scripts/*.sh tools-vm/*.sh wazuh/*.sh; do bash -n "$f"; done
+      - run: python3 -m compileall -q scripts tools-vm wazuh detections
+      - name: No live indicators, secrets or private data
+        run: python3 -I scripts/prepublish_scan.py
+  wazuh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Wazuh manager 4.14.8
+        run: |
+          curl -sSfo /tmp/wazuh-manager.deb https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-manager/wazuh-manager_4.14.8-1_amd64.deb
+          echo "adeecbcaf143a342f2232e72795c430d25c049dcfaf66550b35326e799c9ee83  /tmp/wazuh-manager.deb" | sha256sum -c
+          sudo apt-get install -y /tmp/wazuh-manager.deb
+      - run: sudo bash wazuh/install_rules.sh detections/wazuh/nsm_rules.xml
+      - run: sudo python3 detections/tests/run_scenarios.py
+      - run: sudo python3 wazuh/logtest.py detections/tests/wazuh_pipeline_fixtures.jsonl --expect detections/tests/wazuh_pipeline_expected.txt
+  suricata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Suricata 8 (OISF package source)
+        run: |
+          sudo add-apt-repository -y ppa:oisf/suricata-stable
+          sudo apt-get install -y suricata
+          suricata -V
+      - run: sudo python3 detections/tests/run_suricata.py

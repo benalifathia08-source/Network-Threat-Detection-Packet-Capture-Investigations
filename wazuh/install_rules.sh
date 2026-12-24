@@ -17,11 +17,13 @@ if [[ -f $DST ]]; then
 fi
 install -o wazuh -g wazuh -m 0660 "$SRC" "$DST"
 
-if ! /var/ossec/bin/wazuh-analysisd -t >/tmp/ntd-analysisd-test.txt 2>&1; then
-    cat /tmp/ntd-analysisd-test.txt >&2
+# Wazuh only warns about a broken rule, skips it and reports success, so read the warnings too
+if ! CHECK=$(/var/ossec/bin/wazuh-analysisd -t 2>&1) || grep -qE "ERROR|CRITICAL|Invalid|ignored" <<< "$CHECK"; then
+    echo "$CHECK" >&2
     if [[ -n $BAK ]]; then cp -p "$BAK" "$DST"; else rm -f "$DST"; fi
     echo "error: rule check failed, previous state restored, manager not restarted" >&2
     exit 1
 fi
 systemctl restart wazuh-manager
+for _ in $(seq 30); do [[ -S /var/ossec/queue/sockets/logtest ]] && break; sleep 2; done
 echo "rules installed and manager restarted"

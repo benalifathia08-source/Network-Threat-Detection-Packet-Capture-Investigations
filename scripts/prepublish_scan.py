@@ -25,7 +25,7 @@ ALLOWED_URL_HOSTS = {
     "zeek.org", "docs.zeek.org", "www.wireshark.org", "wazuh.com", "rules.emergingthreats.net",
     "www.virustotal.com", "www.abuseipdb.com", "rdap.org", "download.opensuse.org",
     "launchpad.net", "ppa.launchpadcontent.net", "attack.mitre.org", "isc.sans.edu",
-    "www.w3.org",
+    "www.w3.org", "www.linkedin.com", "packages.wazuh.com",
     # benign sites the clean-baseline script visits
     "ubuntu.com", "www.wikipedia.org", "www.debian.org", "example.com", "neverssl.com",
 }

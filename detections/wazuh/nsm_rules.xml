@@ -75,23 +75,61 @@
 
   <!-- ================= Case 1: Lumma Stealer (2026-01-31 exercise) ================= -->
 
-  <!-- 100801: upload-heavy encrypted session to an outside host.
-       What: Zeek conn.log line, TCP 443, external destination, the inside host SENT at
-             least 200,000 bytes of payload and got less than 100,000 back.
+  <!-- 100801 / 100804 / 100806: much more data sent to an outside host than received.
+       What: Zeek conn.log, one connection that sent
+             100801  200,000 bytes or more and got less than 100,000 back;
+             100804  2,000,000 bytes or more and got less than 1,000,000 back;
+             100806  five connections of 50,000-199,999 bytes from one PC to one server in 10 min.
        Why:  Lumma uploaded 253 KB, 388 KB and 1.42 MB to its C2 and got 2,245 bytes back
-             each time. Encryption hides the content, not the direction and the size.
-             Case-independent: nothing about Lumma's domains or IPs.
-       False alarms: real uploads (cloud backup, attachments, video calls). 0 on the clean
-             baseline and on cases 2 and 3. In production, allowlist known upload services. -->
+             each time. Encryption hides the content, not the direction and the size. Any port,
+             TCP or UDP (QUIC): changing the port is easy for an attacker. Port 80 is left to
+             100822, and the mail ports 25, 465 and 587 are left out.
+       False alarms: real uploads (cloud backup, attachments, video calls). In production,
+             allowlist known upload services. -->
   <rule id="100801" level="8">
     <if_sid>100870</if_sid>
     <field name="nsm.log">^conn$</field>
-    <field name="proto">^tcp$</field>
-    <field name="id.resp_p">^443$</field>
-    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)</field>
+    <field name="id.resp_p" type="pcre2" negate="yes">^(80|25|465|587)$</field>
+    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|22[4-9]\.|23\d\.|255\.|::1$|f[cdef][0-9a-f]{2}:)</field>
     <field name="orig_bytes" type="pcre2">^([2-9]\d{5}|\d{7,})$</field>
     <field name="resp_bytes" type="pcre2">^\d{1,5}$</field>
-    <description>NTD: upload-heavy TLS session: $(id.orig_h) sent $(orig_bytes) bytes to $(id.resp_h), got $(resp_bytes) back</description>
+    <description>NTD: upload-heavy session: $(id.orig_h) sent $(orig_bytes) bytes to $(id.resp_h) port $(id.resp_p), got $(resp_bytes) back</description>
+    <group>ntd_case1,exfiltration,</group>
+    <mitre>
+      <id>T1041</id>
+    </mitre>
+  </rule>
+
+  <rule id="100804" level="8">
+    <if_sid>100870</if_sid>
+    <field name="nsm.log">^conn$</field>
+    <field name="id.resp_p" type="pcre2" negate="yes">^(80|25|465|587)$</field>
+    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|22[4-9]\.|23\d\.|255\.|::1$|f[cdef][0-9a-f]{2}:)</field>
+    <field name="orig_bytes" type="pcre2">^([2-9]\d{6}|\d{8,})$</field>
+    <field name="resp_bytes" type="pcre2">^\d{6}$</field>
+    <description>NTD: upload-heavy session: $(id.orig_h) sent $(orig_bytes) bytes to $(id.resp_h) port $(id.resp_p), got $(resp_bytes) back</description>
+    <group>ntd_case1,exfiltration,</group>
+    <mitre>
+      <id>T1041</id>
+    </mitre>
+  </rule>
+
+  <rule id="100805" level="1">
+    <if_sid>100870</if_sid>
+    <field name="nsm.log">^conn$</field>
+    <field name="id.resp_p" type="pcre2" negate="yes">^(80|25|465|587)$</field>
+    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|22[4-9]\.|23\d\.|255\.|::1$|f[cdef][0-9a-f]{2}:)</field>
+    <field name="orig_bytes" type="pcre2">^([5-9]\d{4}|1\d{5})$</field>
+    <field name="resp_bytes" type="pcre2">^\d{1,4}$|^[1-4]\d{4}$</field>
+    <description>Zeek: medium upload from $(id.orig_h) to $(id.resp_h)</description>
+    <group>zeek,</group>
+  </rule>
+
+  <rule id="100806" level="8" frequency="5" timeframe="600">
+    <if_matched_sid>100805</if_matched_sid>
+    <same_field>id.orig_h</same_field>
+    <same_field>id.resp_h</same_field>
+    <description>NTD: upload in parts: $(id.orig_h) made 5 medium uploads to $(id.resp_h) in 10 min</description>
     <group>ntd_case1,exfiltration,</group>
     <mitre>
       <id>T1041</id>
@@ -107,7 +145,9 @@
        False alarms: admin tools that list all groups (AD consoles, some audit tools), or
              a Windows dialog listing groups. Case 2 has 1 lookup, case 3 none.
        Note: Wazuh counts by arrival time. Live, that is traffic time; for an offline case,
-             it is the replay speed (300 lines/s), which is fast enough to fire. -->
+             it is the replay speed (300 lines/s), which is fast enough to fire.
+       No "ignore" timer: it works per rule, so one PC would silence all others. The rule
+             therefore repeats once per 100 lookups. -->
   <!-- Level 1, not 0: Wazuh's frequency rules (100803) do not count matches of a level-0
        rule (found 2026-10-21: at level 0 the burst rule never fired). Level 1 is still
        below the alert log level (3), so these lookups are counted but not stored. -->
@@ -119,7 +159,7 @@
     <group>zeek,</group>
   </rule>
 
-  <rule id="100803" level="10" frequency="100" timeframe="10" ignore="60">
+  <rule id="100803" level="10" frequency="100" timeframe="10">
     <if_matched_sid>100802</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <description>NTD: burst of LSA name lookups from $(id.orig_h) (100+ in 10 s): possible domain group discovery</description>
@@ -132,71 +172,69 @@
   <!-- ================= Case 2: KongTuke / ClickFix (2026-09-11 exercise) ================= -->
 
   <!-- 100822: large plain-HTTP upload.
-       What: Zeek http.log, a POST of at least 1,000,000 bytes to an outside host.
+       What: Zeek http.log, a POST or PUT of at least 1,000,000 bytes to an outside host.
        Why:  the backdoor sent 4,447,024 bytes in one POST (the reply was an empty 204).
              The TLS version of the same behaviour is 100801.
        False alarms: file uploads to plain-HTTP sites (rare today). 0 in the other captures.
-       Listed before 100820 on purpose: this upload was answered with a 204, so both
-       rules match it, and the higher-value rule must win. -->
+       This upload was answered with a 204, so 100820 matches it too. Wazuh keeps one rule per
+       event and tries the highest level first, so this one wins. -->
   <rule id="100822" level="8">
     <if_sid>100872</if_sid>
-    <field name="method">^POST$</field>
+    <field name="method" type="pcre2">^(POST|PUT)$</field>
     <field name="request_body_len" type="pcre2">^\d{7,}$</field>
-    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)</field>
-    <description>NTD: large HTTP upload: $(id.orig_h) POSTed $(request_body_len) bytes to $(host)</description>
+    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|22[4-9]\.|23\d\.|255\.|::1$|f[cdef][0-9a-f]{2}:)</field>
+    <description>NTD: large HTTP upload: $(id.orig_h) sent $(request_body_len) bytes to $(host)</description>
     <group>ntd_case2,exfiltration,</group>
     <mitre>
       <id>T1041</id>
     </mitre>
   </rule>
 
-  <!-- 100820 / 100821: HTTP polling with empty replies (beacon).
-       What: 100820 marks a Zeek HTTP response with status 204 (No Content); 100821 fires
-             when one host sends 20 of them within 5 minutes.
-       Why:  the backdoor asked "any work?" every ~10 s and was told "no" (204) 52 times.
-             A person browsing does not produce a steady stream of empty answers.
-       False alarms: apps that poll with 204 (some push / long-polling APIs, connectivity
-             checks such as generate_204). Allowlist those hosts in production.
-       Note: Wazuh counts by arrival time; live that is traffic time (about 30 per
-             5 min here); in replay it is faster, so the rule fires either way. -->
+  <!-- 100820 / 100821 / 100843: HTTP polling with empty replies (beacon).
+       What: 100820 marks a Zeek HTTP response with status 204 (No Content), 100843 does the
+             same for command-line tools; 100821 fires when ONE PC gets 20 of them from ONE
+             server within 5 minutes.
+       Why:  the backdoor asked "any work?" every ~10 s and was told "no" (204) 52 times,
+             up to 28 times in 5 minutes. A person browsing does not produce that.
+       False alarms: apps that poll with 204 (some push / long-polling APIs). Allowlist them.
+       Two traps, both found by testing (2026-12-24):
+             - counted per server only, 25 PCs with one connectivity check each raised the alert;
+             - a curl beacon matched 100841 instead of 100820 and was never counted. The count
+               now uses a group that 100820 and 100843 share. -->
   <rule id="100820" level="3">
     <if_sid>100872</if_sid>
     <field name="status_code">^204$</field>
     <description>Zeek HTTP: empty reply (204) from $(host) to $(id.orig_h)</description>
-    <group>zeek,zeek_http,</group>
-  </rule>
-
-  <rule id="100821" level="10" frequency="20" timeframe="300" ignore="300">
-    <if_matched_sid>100820</if_matched_sid>
-    <same_field>host</same_field>
-    <description>NTD: HTTP polling: 20+ empty (204) replies from $(host) in 5 min: possible C2 beacon</description>
-    <group>ntd_case2,command_and_control,</group>
-    <mitre>
-      <id>T1071.001</id>
-    </mitre>
+    <group>zeek,zeek_http,ntd_empty_reply,</group>
   </rule>
 
   <!-- 100823 / 100824: the same name fails to resolve again and again.
-       What: 100823 marks a Zeek DNS NXDOMAIN answer, except names Windows always asks
-             for (wpad.*, isatap.*, and service records starting with "_"); 100824 fires
-             when the same name fails 10 times within 5 minutes.
-       Why:  the backdoor kept trying three dead fallback C2 domains (15-16 times each).
+       What: 100823 marks a Zeek DNS NXDOMAIN answer to an address (A) question, except names
+             Windows always asks for (wpad.*, isatap.*, and service records starting with "_");
+             100824 fires when ONE PC fails 10 times on the same name within 15 minutes.
+       Why:  the backdoor kept trying three dead fallback C2 domains, 15-16 times each in 21 min.
              Measured first: without the exclusions, Windows' wpad lookups (13-20 per
              capture) would have fired in every case.
+       Window: the first version used 5 minutes and only fired because the replay was faster
+             than the attack. At real speed the malware reaches 7 failures in 5 minutes and
+             13 in 10 minutes.
+       No "ignore" timer: it silenced the second and third dead domain.
        False alarms: a removed internal server, or a script retrying a typo.
        ATT&CK T1008 Fallback Channels. -->
   <rule id="100823" level="3">
     <if_sid>100871</if_sid>
     <field name="rcode_name">^NXDOMAIN$</field>
-    <field name="query" type="pcre2" negate="yes">^(wpad|isatap)\.|^_</field>
+    <field name="qtype_name">^A$</field>
+    <field name="query" type="pcre2" negate="yes">^(wpad|isatap)(\.|$)|^_</field>
     <description>Zeek DNS: NXDOMAIN for $(query)</description>
     <group>zeek,zeek_dns,</group>
   </rule>
 
-  <rule id="100824" level="6" frequency="10" timeframe="300" ignore="300">
+  <rule id="100824" level="6" frequency="10" timeframe="900">
     <if_matched_sid>100823</if_matched_sid>
+    <same_field>id.orig_h</same_field>
     <same_field>query</same_field>
-    <description>NTD: $(query) failed to resolve 10+ times in 5 min: possible dead C2 fallback domain</description>
+    <description>NTD: $(query) failed to resolve 10 times in 15 min for $(id.orig_h): possible dead C2 fallback domain</description>
     <group>ntd_case2,command_and_control,</group>
     <mitre>
       <id>T1008</id>
@@ -206,22 +244,54 @@
   <!-- ================= Case 3: Natureforce RAT (2026-10-01 exercise) ================= -->
 
   <!-- 100840: a command-line tool downloads a Windows program over plain HTTP.
-       What: Zeek http.log, user agent curl / Wget / PowerShell, and the response was a
+       What: Zeek http.log, user agent of a command-line tool or script (curl, Wget,
+             PowerShell, certutil, Python, Go, Node.js), and the response was a
              Windows executable (MIME type application/x-dosexec).
        Why:  the victim's machine fetched runner_ilove.exe with curl/8.21.0 from a bare IP
              on port 9000. People download programs with a browser; a script or a pasted
              command uses curl or PowerShell. Covers ClickFix-style and script loaders.
        False alarms: admins or developers fetching tools with curl/PowerShell. 0 in the
-             other captures.
-       Listed before 100841 so the more specific rule wins. -->
+             other captures. -->
   <rule id="100840" level="10">
     <if_sid>100872</if_sid>
-    <field name="user_agent" type="pcre2">(?i)^(curl|wget)/|powershell</field>
+    <field name="user_agent" type="pcre2">(?i)^(curl|wget)/|powershell|^certutil|^python|^go-http-client|^node</field>
     <field name="resp_mime_types">application/x-dosexec</field>
     <description>NTD: command-line tool ($(user_agent)) downloaded a Windows program from $(host)$(uri)</description>
     <group>ntd_case3,ingress_tool_transfer,</group>
     <mitre>
       <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- 100844: a Windows program from a bare IP address, whatever the program asking for it.
+       Why:  user agents are easy to fake; a download site without a name is rare for real software.
+       False alarms: update caches addressed by IP. -->
+  <rule id="100844" level="10">
+    <if_sid>100872</if_sid>
+    <field name="host" type="pcre2">^\d{1,3}(\.\d{1,3}){3}(:\d+)?$</field>
+    <field name="id.resp_h" type="pcre2" negate="yes">^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|22[4-9]\.|23\d\.|255\.|::1$|f[cdef][0-9a-f]{2}:)</field>
+    <field name="resp_mime_types">application/x-dosexec</field>
+    <description>NTD: Windows program downloaded from a bare IP address: $(host)$(uri)</description>
+    <group>ntd_case3,ingress_tool_transfer,</group>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- 100845: Windows' own background downloader (BITS) fetches a program from an unusual site.
+       Why:  attackers use BITS because it is part of Windows. Microsoft and Google updates use
+             it all the time, so their download hosts are left out.
+       False alarms: other vendors' updaters. -->
+  <rule id="100845" level="7">
+    <if_sid>100872</if_sid>
+    <field name="user_agent" type="pcre2">(?i)^microsoft bits/</field>
+    <field name="resp_mime_types">application/x-dosexec</field>
+    <field name="host" type="pcre2" negate="yes">(?i)(^|\.)(microsoft\.com|windowsupdate\.com|gvt1\.com|google\.com|googleapis\.com)$</field>
+    <description>NTD: BITS downloaded a Windows program from $(host)$(uri)</description>
+    <group>ntd_case3,ingress_tool_transfer,</group>
+    <mitre>
+      <id>T1105</id>
+      <id>T1197</id>
     </mitre>
   </rule>
 
@@ -231,9 +301,17 @@
        False alarms: package managers and scripts on servers; tune by host role. -->
   <rule id="100841" level="5">
     <if_sid>100872</if_sid>
-    <field name="user_agent" type="pcre2">(?i)^(curl|wget)/|powershell</field>
+    <field name="user_agent" type="pcre2">(?i)^(curl|wget)/|powershell|^certutil|^python|^go-http-client|^node</field>
     <description>NTD: command-line HTTP request ($(user_agent)) to $(host)$(uri)</description>
     <group>ntd_case3,</group>
+  </rule>
+
+  <!-- An empty reply to a command-line tool: counted by the beacon rule 100821 -->
+  <rule id="100843" level="5">
+    <if_sid>100841</if_sid>
+    <field name="status_code">^204$</field>
+    <description>NTD: command-line HTTP request ($(user_agent)) got an empty reply (204) from $(host)</description>
+    <group>ntd_case3,ntd_empty_reply,</group>
   </rule>
 
   <!-- 100842: DNS-over-HTTPS from a client.
@@ -263,6 +341,19 @@
     <group>zeek,zeek_files,ntd_visibility,</group>
     <mitre>
       <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- Beacon count (explained at 100820). Must stay BELOW 100820 and 100843: Wazuh connects a group
+       count only to rules it has already read. -->
+  <rule id="100821" level="10" frequency="20" timeframe="300">
+    <if_matched_group>ntd_empty_reply</if_matched_group>
+    <same_field>id.orig_h</same_field>
+    <same_field>host</same_field>
+    <description>NTD: HTTP polling: $(id.orig_h) got 20 empty (204) replies from $(host) in 5 min: possible C2 beacon</description>
+    <group>ntd_case2,command_and_control,</group>
+    <mitre>
+      <id>T1071.001</id>
     </mitre>
   </rule>
 
